@@ -1,6 +1,7 @@
 plugins {
     alias(libs.plugins.android.application)
     alias(libs.plugins.kotlin.compose)
+    alias(libs.plugins.legacy.kapt)
 }
 
 android {
@@ -62,4 +63,8 @@ dependencies {
     implementation("org.jetbrains.kotlinx:kotlinx-coroutines-android:1.7.1")
     // Registro de las peticiones en Logcat (solo para depurar)
     implementation("com.squareup.okhttp3:logging-interceptor:4.11.0")
+
+    implementation("androidx.room:room-ktx:2.6.1") // da soporte a Flow y suspend
+    kapt("androidx.room:room-compiler:2.6.1") // genera el código (con kapt, no implementation)
+
 }
