@@ -42,6 +42,7 @@ dependencies {
     implementation(platform(libs.androidx.compose.bom))
     implementation(libs.androidx.activity.compose)
     implementation(libs.androidx.compose.material3)
+    implementation(libs.androidx.compose.material.icons.core)
     implementation(libs.androidx.compose.ui)
     implementation(libs.androidx.compose.ui.graphics)
     implementation(libs.androidx.compose.ui.tooling.preview)
@@ -64,7 +65,8 @@ dependencies {
     // Registro de las peticiones en Logcat (solo para depurar)
     implementation("com.squareup.okhttp3:logging-interceptor:4.11.0")
 
-    implementation("androidx.room:room-ktx:2.6.1") // da soporte a Flow y suspend
-    kapt("androidx.room:room-compiler:2.6.1") // genera el código (con kapt, no implementation)
+    implementation("androidx.room:room-runtime:2.8.5")
+    implementation("androidx.room:room-ktx:2.8.5") // da soporte a Flow y suspend
+    kapt("androidx.room:room-compiler:2.8.5") // genera el código (con kapt, no implementation)
 
 }

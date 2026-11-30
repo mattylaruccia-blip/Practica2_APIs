@@ -12,10 +12,15 @@ import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.items
+import androidx.compose.material.icons.Icons
+import androidx.compose.material.icons.filled.Favorite
+import androidx.compose.material.icons.filled.FavoriteBorder
 import androidx.compose.material3.AlertDialog
 import androidx.compose.material3.Button
 import androidx.compose.material3.Card
 import androidx.compose.material3.CircularProgressIndicator
+import androidx.compose.material3.Icon
+import androidx.compose.material3.IconButton
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
@@ -26,6 +31,7 @@ import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.layout.ContentScale
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.tooling.preview.Preview
@@ -35,11 +41,13 @@ import androidx.lifecycle.viewmodel.compose.viewModel
 import coil.compose.AsyncImage
 import com.example.practica2_apis.modelDisney.Data
 import com.example.practica2_apis.modelDisney.DisneyCharacter
+import com.example.practica2_apis.modelDisney.DisneyResumen
 import com.example.practica2_apis.modelDisney.Info
 import com.example.practica2_apis.ui.theme.Practica2_APIsTheme
 
 @Composable
 fun DisneyScreen(
+    onVerFavoritos: () -> Unit = {},
     modifier: Modifier = Modifier,
     viewModel: DisneyViewModel = viewModel()
 ) {
@@ -47,6 +55,8 @@ fun DisneyScreen(
     DisneyScreen(
         state = state,
         onLoadPage = { viewModel.load(it) },
+        onToggleFavorite = viewModel::alternarFavorito,
+        onVerFavoritos = onVerFavoritos,
         modifier = modifier
     )
 }
@@ -55,6 +65,8 @@ fun DisneyScreen(
 fun DisneyScreen(
     state: DisneyState,
     onLoadPage: (Int) -> Unit,
+    onToggleFavorite: (DisneyResumen) -> Unit = {},
+    onVerFavoritos: () -> Unit = {},
     modifier: Modifier = Modifier
 ) {
     var selectedId by rememberSaveable { mutableStateOf<Int?>(null) }
@@ -64,11 +76,25 @@ fun DisneyScreen(
             .fillMaxSize()
             .padding(16.dp)
     ) {
-        Text(
-            text = "Personajes de Disney",
-            style = MaterialTheme.typography.headlineMedium,
-            fontWeight = FontWeight.Bold
-        )
+        Row(
+            modifier = Modifier.fillMaxWidth(),
+            verticalAlignment = Alignment.CenterVertically,
+            horizontalArrangement = Arrangement.SpaceBetween
+        ) {
+            Text(
+                text = "Personajes de Disney",
+                style = MaterialTheme.typography.headlineMedium,
+                fontWeight = FontWeight.Bold,
+                modifier = Modifier.weight(1f)
+            )
+            IconButton(onClick = onVerFavoritos) {
+                Icon(
+                    imageVector = Icons.Default.Favorite,
+                    contentDescription = "Ver favoritos",
+                    tint = Color(0xFFE53935)
+                )
+            }
+        }
         Spacer(Modifier.height(12.dp))
 
         when (val current = state) {
@@ -106,6 +132,7 @@ fun DisneyScreen(
                     verticalArrangement = Arrangement.spacedBy(8.dp)
                 ) {
                     items(characters, key = { it._id }) { character ->
+                        val esFavorito = character._id in current.favoritosIds
                         Card(
                             onClick = { selectedId = character._id },
                             modifier = Modifier.fillMaxWidth()
@@ -119,9 +146,20 @@ fun DisneyScreen(
                                 )
                                 Text(
                                     text = character.name,
-                                    modifier = Modifier.padding(12.dp),
+                                    modifier = Modifier
+                                        .weight(1f)
+                                        .padding(12.dp),
                                     style = MaterialTheme.typography.titleMedium
                                 )
+                                IconButton(
+                                    onClick = { onToggleFavorite(character.aResumen()) }
+                                ) {
+                                    Icon(
+                                        imageVector = if (esFavorito) Icons.Default.Favorite else Icons.Default.FavoriteBorder,
+                                        contentDescription = if (esFavorito) "Quitar de favoritos" else "Agregar a favoritos",
+                                        tint = if (esFavorito) Color(0xFFE53935) else MaterialTheme.colorScheme.onSurfaceVariant
+                                    )
+                                }
                             }
                         }
                     }
@@ -150,9 +188,30 @@ fun DisneyScreen(
                 }
 
                 characters.firstOrNull { it._id == selectedId }?.let { character ->
+                    val esFavorito = character._id in current.favoritosIds
                     AlertDialog(
                         onDismissRequest = { selectedId = null },
-                        title = { Text(character.name) },
+                        title = {
+                            Row(
+                                modifier = Modifier.fillMaxWidth(),
+                                verticalAlignment = Alignment.CenterVertically,
+                                horizontalArrangement = Arrangement.SpaceBetween
+                            ) {
+                                Text(
+                                    text = character.name,
+                                    modifier = Modifier.weight(1f)
+                                )
+                                IconButton(
+                                    onClick = { onToggleFavorite(character.aResumen()) }
+                                ) {
+                                    Icon(
+                                        imageVector = if (esFavorito) Icons.Default.Favorite else Icons.Default.FavoriteBorder,
+                                        contentDescription = if (esFavorito) "Quitar de favoritos" else "Agregar a favoritos",
+                                        tint = if (esFavorito) Color(0xFFE53935) else MaterialTheme.colorScheme.onSurfaceVariant
+                                    )
+                                }
+                            }
+                        },
                         text = {
                             LazyColumn(verticalArrangement = Arrangement.spacedBy(8.dp)) {
                                 item {
@@ -231,7 +290,8 @@ private val sampleDisneyState = DisneyState.Content(
             previousPage = null,
             totalPages = 149
         )
-    )
+    ),
+    favoritosIds = setOf(112)
 )
 
 @Preview(showBackground = true)

@@ -1,10 +1,12 @@
 package com.example.practica2_apis.data.mapper
 
+import com.example.practica2_apis.data.local.FavoritoEntity
 import com.example.practica2_apis.data.remote.Dto.DisneyCharacterDto
 import com.example.practica2_apis.data.remote.Dto.DisneyInfoDto
 import com.example.practica2_apis.data.remote.Dto.DisneyResponseDto
 import com.example.practica2_apis.modelDisney.Data
 import com.example.practica2_apis.modelDisney.DisneyCharacter
+import com.example.practica2_apis.modelDisney.DisneyResumen
 import com.example.practica2_apis.modelDisney.Info
 
 
@@ -33,3 +35,11 @@ fun DisneyInfoDto.toDomain(): Info = Info(
     previousPage = previousPage,
     totalPages = (totalPages ?: 1).coerceAtLeast(1)
 )
+
+
+fun FavoritoEntity.aResumen(): DisneyResumen =
+    DisneyResumen(id = id, nombre = nombre, imagenUrl = imagenUrl)
+
+fun DisneyResumen.aEntidad(): FavoritoEntity =
+    FavoritoEntity(id = id, nombre = nombre, imagenUrl = imagenUrl)
+

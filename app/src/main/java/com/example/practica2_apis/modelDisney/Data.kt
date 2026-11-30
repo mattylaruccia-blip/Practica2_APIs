@@ -12,4 +12,13 @@ data class Data(
     val tvShows: List<String>,
     val url: String,
     val videoGames: List<String>
+){
+    fun aResumen(): DisneyResumen = DisneyResumen(id = _id, nombre = name, imagenUrl = imageUrl)
+}
+
+data class DisneyResumen(
+    val id: Int,
+    val nombre: String,
+    val imagenUrl: String?
 )
+

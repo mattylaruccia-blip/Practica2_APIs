@@ -4,3 +4,5 @@ data class DisneyCharacter(
     val `data`: List<Data>,
     val info: Info
 )
+
+
