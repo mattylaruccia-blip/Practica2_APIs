@@ -1,5 +1,6 @@
 package com.example.practica2_apis.data.mapper
 
+import com.example.practica2_apis.data.local.DisneyCacheEntity
 import com.example.practica2_apis.data.local.FavoritoEntity
 import com.example.practica2_apis.data.remote.Dto.DisneyCharacterDto
 import com.example.practica2_apis.data.remote.Dto.DisneyInfoDto
@@ -43,3 +44,7 @@ fun FavoritoEntity.aResumen(): DisneyResumen =
 fun DisneyResumen.aEntidad(): FavoritoEntity =
     FavoritoEntity(id = id, nombre = nombre, imagenUrl = imagenUrl)
 
+fun DisneyCacheEntity.aResumen(): DisneyResumen =
+    DisneyResumen(id = id, nombre = nombre, imagenUrl = imagenUrl)
+fun DisneyResumen.aEntidadCache(): DisneyCacheEntity =
+    DisneyCacheEntity(id = id, nombre = nombre, imagenUrl = imagenUrl)

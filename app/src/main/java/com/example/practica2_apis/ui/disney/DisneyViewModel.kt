@@ -5,75 +5,102 @@ import androidx.lifecycle.AndroidViewModel
 import androidx.lifecycle.viewModelScope
 import com.example.practica2_apis.data.DisneyRepository
 import com.example.practica2_apis.data.FavoritosRepository
+import com.example.practica2_apis.data.ResultadoCarga
 import com.example.practica2_apis.data.local.DisneyDatabase
-import com.example.practica2_apis.modelDisney.DisneyCharacter
+import com.example.practica2_apis.modelDisney.Data
 import com.example.practica2_apis.modelDisney.DisneyResumen
-import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.SharingStarted
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.combine
 import kotlinx.coroutines.flow.stateIn
+import kotlinx.coroutines.flow.update
 import kotlinx.coroutines.launch
 
-sealed interface DisneyState {
-    data object Loading : DisneyState
-    data class Content(
-        val page: Int,
-        val response: DisneyCharacter,
-        val favoritosIds: Set<Int> = emptySet()
-    ) : DisneyState
-    data class Error(val page: Int) : DisneyState
-}
+private data class EstadoRed(
+    val cargando: Boolean = true,
+    val error: String? = null,
+    val hayMas: Boolean = true
+)
+
+data class DisneyUiState(
+    val personajes: List<DisneyResumen> = emptyList(),
+    val cargando: Boolean = false,
+    val error: String? = null,
+    val hayMas: Boolean = true,
+    val favoritosIds: Set<Int> = emptySet(),
+    val detallesPorId: Map<Int, Data> = emptyMap()
+)
 
 class DisneyViewModel(application: Application) : AndroidViewModel(application) {
-    private val repository = DisneyRepository.instance
-    private val favoritosRepository =
-        FavoritosRepository(DisneyDatabase.obtener(application).favoritoDao())
+    private val baseDeDatos = DisneyDatabase.obtener(application)
+    private val repositorio = DisneyRepository(baseDeDatos.DisneyCacheDao())
+    private val favoritosRepositorio = FavoritosRepository(baseDeDatos.favoritoDao())
 
-    private val apiState = MutableStateFlow<DisneyState>(DisneyState.Loading)
+    private val _estadoRed = MutableStateFlow(EstadoRed())
 
-    val state: StateFlow<DisneyState> = combine(
-        apiState,
-        favoritosRepository.observarIds()
-    ) { estadoApi, ids ->
-        if (estadoApi is DisneyState.Content) {
-            estadoApi.copy(favoritosIds = ids)
-        } else {
-            estadoApi
-        }
+    val uiState: StateFlow<DisneyUiState> = combine(
+        repositorio.observarPersonajes(),
+        _estadoRed,
+        favoritosRepositorio.observarIds(),
+        repositorio.detallesEnMemoria
+    ) { personajes, red, favoritosIds, detalles ->
+        DisneyUiState(
+            personajes = personajes,
+            cargando = red.cargando,
+            error = red.error,
+            hayMas = red.hayMas,
+            favoritosIds = favoritosIds,
+            detallesPorId = detalles
+        )
     }.stateIn(
         scope = viewModelScope,
         started = SharingStarted.WhileSubscribed(5_000),
-        initialValue = DisneyState.Loading
+        initialValue = DisneyUiState(cargando = true)
     )
 
     init {
-        load(1)
+        viewModelScope.launch {
+            if (repositorio.hayPersonajesGuardados()) {
+                // Ya hay datos en Room: se muestran al instante y NO se llama a la API.
+                _estadoRed.update { it.copy(cargando = false) }
+            } else {
+                // Primera vez (cache vacia): hay que descargar la primera pagina.
+                pedirSiguientePagina()
+            }
+        }
     }
 
-    fun load(page: Int) {
-        apiState.value = DisneyState.Loading
-        viewModelScope.launch {
-            apiState.value = try {
-                DisneyState.Content(page, repository.characters(page))
-            } catch (e: CancellationException) {
-                throw e
-            } catch (e: Exception) {
-                DisneyState.Error(page)
+    fun cargarMas() {
+        val red = _estadoRed.value
+        if (red.cargando || !red.hayMas) return
+        _estadoRed.update { it.copy(cargando = true, error = null) }
+        viewModelScope.launch { pedirSiguientePagina() }
+    }
+
+    private suspend fun pedirSiguientePagina() {
+        when (val resultado = repositorio.cargarSiguientePagina(TAMANO_PAGINA)) {
+            is ResultadoCarga.Exito -> _estadoRed.update {
+                it.copy(cargando = false, error = null, hayMas = resultado.hayMas)
+            }
+            is ResultadoCarga.Error -> _estadoRed.update {
+                it.copy(cargando = false, error = resultado.mensaje)
             }
         }
     }
 
     fun alternarFavorito(personaje: DisneyResumen) {
-        val current = state.value
-        val esFavorito = current is DisneyState.Content && personaje.id in current.favoritosIds
+        val esFavorito = personaje.id in uiState.value.favoritosIds
         viewModelScope.launch {
             if (esFavorito) {
-                favoritosRepository.quitar(personaje.id)
+                favoritosRepositorio.quitar(personaje.id)
             } else {
-                favoritosRepository.agregar(personaje)
+                favoritosRepositorio.agregar(personaje)
             }
         }
+    }
+
+    private companion object {
+        const val TAMANO_PAGINA = 50
     }
 }

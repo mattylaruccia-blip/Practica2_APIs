@@ -22,6 +22,7 @@ import androidx.compose.material3.CircularProgressIndicator
 import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
 import androidx.compose.material3.MaterialTheme
+import androidx.compose.material3.OutlinedButton
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
@@ -39,22 +40,19 @@ import androidx.compose.ui.unit.dp
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import androidx.lifecycle.viewmodel.compose.viewModel
 import coil.compose.AsyncImage
-import com.example.practica2_apis.modelDisney.Data
-import com.example.practica2_apis.modelDisney.DisneyCharacter
 import com.example.practica2_apis.modelDisney.DisneyResumen
-import com.example.practica2_apis.modelDisney.Info
 import com.example.practica2_apis.ui.theme.Practica2_APIsTheme
 
 @Composable
 fun DisneyScreen(
-    onVerFavoritos: () -> Unit = {},
     modifier: Modifier = Modifier,
+    onVerFavoritos: () -> Unit = {},
     viewModel: DisneyViewModel = viewModel()
 ) {
-    val state by viewModel.state.collectAsStateWithLifecycle()
+    val uiState by viewModel.uiState.collectAsStateWithLifecycle()
     DisneyScreen(
-        state = state,
-        onLoadPage = { viewModel.load(it) },
+        uiState = uiState,
+        onCargarMas = viewModel::cargarMas,
         onToggleFavorite = viewModel::alternarFavorito,
         onVerFavoritos = onVerFavoritos,
         modifier = modifier
@@ -63,8 +61,8 @@ fun DisneyScreen(
 
 @Composable
 fun DisneyScreen(
-    state: DisneyState,
-    onLoadPage: (Int) -> Unit,
+    uiState: DisneyUiState,
+    onCargarMas: () -> Unit,
     onToggleFavorite: (DisneyResumen) -> Unit = {},
     onVerFavoritos: () -> Unit = {},
     modifier: Modifier = Modifier
@@ -97,8 +95,8 @@ fun DisneyScreen(
         }
         Spacer(Modifier.height(12.dp))
 
-        when (val current = state) {
-            DisneyState.Loading -> {
+        when {
+            uiState.cargando && uiState.personajes.isEmpty() -> {
                 Box(
                     modifier = Modifier.fillMaxSize(),
                     contentAlignment = Alignment.Center
@@ -107,7 +105,7 @@ fun DisneyScreen(
                 }
             }
 
-            is DisneyState.Error -> {
+            uiState.error != null && uiState.personajes.isEmpty() -> {
                 Column(
                     modifier = Modifier.fillMaxSize(),
                     horizontalAlignment = Alignment.CenterHorizontally,
@@ -115,44 +113,44 @@ fun DisneyScreen(
                 ) {
                     Text("No se pudo cargar el catálogo.")
                     Spacer(Modifier.height(8.dp))
-                    Button(onClick = { onLoadPage(current.page) }) {
+                    Button(onClick = onCargarMas) {
                         Text("Reintentar")
                     }
                 }
             }
 
-            is DisneyState.Content -> {
-                val characters = current.response.data
-                if (characters.isEmpty()) {
-                    Text("No hay personajes en esta página.")
+            else -> {
+                val personajes = uiState.personajes
+                if (personajes.isEmpty()) {
+                    Text("No hay personajes guardados.")
                 }
 
                 LazyColumn(
                     modifier = Modifier.weight(1f),
                     verticalArrangement = Arrangement.spacedBy(8.dp)
                 ) {
-                    items(characters, key = { it._id }) { character ->
-                        val esFavorito = character._id in current.favoritosIds
+                    items(personajes, key = { it.id }) { personaje ->
+                        val esFavorito = personaje.id in uiState.favoritosIds
                         Card(
-                            onClick = { selectedId = character._id },
+                            onClick = { selectedId = personaje.id },
                             modifier = Modifier.fillMaxWidth()
                         ) {
                             Row(verticalAlignment = Alignment.CenterVertically) {
                                 AsyncImage(
-                                    model = character.imageUrl,
-                                    contentDescription = character.name,
+                                    model = personaje.imagenUrl,
+                                    contentDescription = personaje.nombre,
                                     modifier = Modifier.size(80.dp),
                                     contentScale = ContentScale.Crop
                                 )
                                 Text(
-                                    text = character.name,
+                                    text = personaje.nombre,
                                     modifier = Modifier
                                         .weight(1f)
                                         .padding(12.dp),
                                     style = MaterialTheme.typography.titleMedium
                                 )
                                 IconButton(
-                                    onClick = { onToggleFavorite(character.aResumen()) }
+                                    onClick = { onToggleFavorite(personaje) }
                                 ) {
                                     Icon(
                                         imageVector = if (esFavorito) Icons.Default.Favorite else Icons.Default.FavoriteBorder,
@@ -163,32 +161,42 @@ fun DisneyScreen(
                             }
                         }
                     }
+
+                    item {
+                        Box(
+                            modifier = Modifier
+                                .fillMaxWidth()
+                                .padding(vertical = 12.dp),
+                            contentAlignment = Alignment.Center
+                        ) {
+                            when {
+                                uiState.cargando -> {
+                                    CircularProgressIndicator()
+                                }
+
+                                uiState.error != null -> {
+                                    Column(horizontalAlignment = Alignment.CenterHorizontally) {
+                                        Text("No se pudieron cargar más personajes.")
+                                        Spacer(Modifier.height(8.dp))
+                                        Button(onClick = onCargarMas) {
+                                            Text("Reintentar")
+                                        }
+                                    }
+                                }
+
+                                uiState.hayMas -> {
+                                    OutlinedButton(onClick = onCargarMas) {
+                                        Text("Cargar más")
+                                    }
+                                }
+                            }
+                        }
+                    }
                 }
 
-                Spacer(Modifier.height(8.dp))
-
-                Row(
-                    modifier = Modifier.fillMaxWidth(),
-                    horizontalArrangement = Arrangement.SpaceBetween,
-                    verticalAlignment = Alignment.CenterVertically
-                ) {
-                    TextButton(
-                        onClick = { onLoadPage(current.page - 1) },
-                        enabled = current.page > 1
-                    ) {
-                        Text("Anterior")
-                    }
-                    Text("${current.page} / ${current.response.info.totalPages}")
-                    TextButton(
-                        onClick = { onLoadPage(current.page + 1) },
-                        enabled = current.response.info.nextPage != null
-                    ) {
-                        Text("Siguiente")
-                    }
-                }
-
-                characters.firstOrNull { it._id == selectedId }?.let { character ->
-                    val esFavorito = character._id in current.favoritosIds
+                personajes.firstOrNull { it.id == selectedId }?.let { personaje ->
+                    val esFavorito = personaje.id in uiState.favoritosIds
+                    val detalle = uiState.detallesPorId[personaje.id]
                     AlertDialog(
                         onDismissRequest = { selectedId = null },
                         title = {
@@ -198,11 +206,11 @@ fun DisneyScreen(
                                 horizontalArrangement = Arrangement.SpaceBetween
                             ) {
                                 Text(
-                                    text = character.name,
+                                    text = personaje.nombre,
                                     modifier = Modifier.weight(1f)
                                 )
                                 IconButton(
-                                    onClick = { onToggleFavorite(character.aResumen()) }
+                                    onClick = { onToggleFavorite(personaje) }
                                 ) {
                                     Icon(
                                         imageVector = if (esFavorito) Icons.Default.Favorite else Icons.Default.FavoriteBorder,
@@ -216,26 +224,35 @@ fun DisneyScreen(
                             LazyColumn(verticalArrangement = Arrangement.spacedBy(8.dp)) {
                                 item {
                                     AsyncImage(
-                                        model = character.imageUrl,
-                                        contentDescription = character.name,
+                                        model = personaje.imagenUrl,
+                                        contentDescription = personaje.nombre,
                                         modifier = Modifier
                                             .fillMaxWidth()
                                             .height(160.dp),
                                         contentScale = ContentScale.Fit
                                     )
                                 }
-                                val groups = listOf(
-                                    "Películas" to character.films,
-                                    "Series" to character.tvShows,
-                                    "Cortos" to character.shortFilms,
-                                    "Videojuegos" to character.videoGames,
-                                    "Atracciones" to character.parkAttractions,
-                                    "Aliados" to character.allies,
-                                    "Enemigos" to character.enemies
-                                )
-                                groups.filter { it.second.isNotEmpty() }.forEach { (title, values) ->
-                                    item { Text(title, style = MaterialTheme.typography.titleMedium) }
-                                    items(values) { Text(it.toString()) }
+                                if (detalle != null) {
+                                    val groups = listOf(
+                                        "Películas" to detalle.films,
+                                        "Series" to detalle.tvShows,
+                                        "Cortos" to detalle.shortFilms,
+                                        "Videojuegos" to detalle.videoGames,
+                                        "Atracciones" to detalle.parkAttractions,
+                                        "Aliados" to detalle.allies,
+                                        "Enemigos" to detalle.enemies
+                                    )
+                                    groups.filter { it.second.isNotEmpty() }.forEach { (title, values) ->
+                                        item { Text(title, style = MaterialTheme.typography.titleMedium) }
+                                        items(values) { Text(it.toString()) }
+                                    }
+                                } else {
+                                    item {
+                                        Text(
+                                            text = "Mostrando resumen guardado sin conexión.",
+                                            style = MaterialTheme.typography.bodyMedium
+                                        )
+                                    }
                                 }
                             }
                         },
@@ -251,47 +268,17 @@ fun DisneyScreen(
     }
 }
 
-private val sampleCharacterList = listOf(
-    Data(
-        _id = 112,
-        allies = listOf("Pluto", "Donald Duck"),
-        enemies = listOf("Pete"),
-        films = listOf("Steamboat Willie", "Fantasia"),
-        imageUrl = "https://static.wikia.nocookie.net/disney/images/7/7f/Mickey_Mouse_Pose_02.png",
-        name = "Mickey Mouse",
-        parkAttractions = listOf("Mickey & Minnie's Runaway Railway"),
-        shortFilms = listOf("Get a Horse!"),
-        tvShows = listOf("Mickey Mouse Clubhouse"),
-        url = "https://api.disneyapi.dev/characters/112",
-        videoGames = listOf("Kingdom Hearts", "Epic Mickey")
+private val sampleDisneyList = listOf(
+    DisneyResumen(
+        id = 112,
+        nombre = "Mickey Mouse",
+        imagenUrl = "https://static.wikia.nocookie.net/disney/images/7/7f/Mickey_Mouse_Pose_02.png"
     ),
-    Data(
-        _id = 113,
-        allies = listOf("Mickey Mouse"),
-        enemies = listOf("Pete"),
-        films = listOf("The Wise Little Hen"),
-        imageUrl = "https://static.wikia.nocookie.net/disney/images/6/6b/Donald_Duck_pose.png",
-        name = "Donald Duck",
-        parkAttractions = listOf("Mickey's PhilharMagic"),
-        shortFilms = listOf("Der Fuehrer's Face"),
-        tvShows = listOf("DuckTales"),
-        url = "https://api.disneyapi.dev/characters/113",
-        videoGames = listOf("Kingdom Hearts")
+    DisneyResumen(
+        id = 113,
+        nombre = "Donald Duck",
+        imagenUrl = "https://static.wikia.nocookie.net/disney/images/6/6b/Donald_Duck_pose.png"
     )
-)
-
-private val sampleDisneyState = DisneyState.Content(
-    page = 1,
-    response = DisneyCharacter(
-        data = sampleCharacterList,
-        info = Info(
-            count = 2,
-            nextPage = "https://api.disneyapi.dev/character?page=2&pageSize=50",
-            previousPage = null,
-            totalPages = 149
-        )
-    ),
-    favoritosIds = setOf(112)
 )
 
 @Preview(showBackground = true)
@@ -299,8 +286,11 @@ private val sampleDisneyState = DisneyState.Content(
 fun DisneyScreenPreview() {
     Practica2_APIsTheme {
         DisneyScreen(
-            state = sampleDisneyState,
-            onLoadPage = {}
+            uiState = DisneyUiState(
+                personajes = sampleDisneyList,
+                favoritosIds = setOf(112)
+            ),
+            onCargarMas = {}
         )
     }
 }
